@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Smart AI Quiz System</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Sora:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #04060f; --surface: rgba(255,255,255,0.04); --border: rgba(255,255,255,0.10);
+      --accent1: #00f0ff; --accent2: #7b61ff; --correct: #00e676; --wrong: #ff4d6d;
+      --text: #e8eaf6; --muted: rgba(232,234,246,0.5); --radius: 16px;
+      --glow1: 0 0 24px rgba(0,240,255,0.25); --glow2: 0 0 24px rgba(123,97,255,0.25);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Sora', sans-serif; background: var(--bg); color: var(--text);
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 20px; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(0,240,255,0.07) 0%, transparent 60%),
+                  radial-gradient(ellipse 60% 50% at 80% 90%, rgba(123,97,255,0.07) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(0,240,255,0.03) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(0,240,255,0.03) 1px, transparent 1px);
+      background-size: 50px 50px; pointer-events: none; z-index: 0;
+    }
+    #app { position: relative; z-index: 1; width: 100%; max-width: 680px; }
+    .card {
+      background: var(--surface); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 40px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.5), var(--glow1); animation: fadeSlideIn 0.4s ease both;
+    }
+    @keyframes fadeSlideIn { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+    .logo {
+      font-family: 'Orbitron', monospace; font-weight: 900; font-size: clamp(1.5rem,4vw,2.2rem);
+      letter-spacing: 2px; background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      text-align: center; margin-bottom: 6px; filter: drop-shadow(0 0 12px rgba(0,240,255,0.4));
+    }
+    .subtitle { text-align: center; color: var(--muted); font-size: 0.85rem; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 36px; }
+    .form-group { margin-bottom: 18px; }
+    .form-group label { display: block; font-size: 0.78rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent1); margin-bottom: 8px; font-weight: 500; }
+    .form-group input, .form-group select {
+      width: 100%; padding: 13px 16px; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--text); font-family: 'Sora', sans-serif; font-size: 0.95rem;
+      outline: none; transition: border-color 0.25s, box-shadow 0.25s;
+    }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent1); box-shadow: 0 0 0 3px rgba(0,240,255,0.12); }
+    .form-group select option { background: #0d0f1e; }
+    .btn { width: 100%; padding: 15px; border: none; border-radius: 10px; font-family: 'Orbitron', monospace; font-weight: 700; font-size: 0.9rem; letter-spacing: 2px; cursor: pointer; transition: all 0.25s; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent1), var(--accent2)); color: #04060f; box-shadow: var(--glow1); }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 40px rgba(0,240,255,0.4); }
+    .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--muted); margin-top: 12px; }
+    .btn-ghost:hover { border-color: var(--accent2); color: var(--accent2); }
+    #loader-screen { text-align: center; padding: 60px 40px; }
+    .spinner { width: 64px; height: 64px; border: 3px solid rgba(255,255,255,0.08); border-top-color: var(--accent1); border-right-color: var(--accent2); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 28px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-title { font-family: 'Orbitron', monospace; font-size: 1.1rem; color: var(--accent1); margin-bottom: 10px; letter-spacing: 2px; }
+    .loader-sub { color: var(--muted); font-size: 0.85rem; }
+    .progress-wrap { margin-bottom: 28px; }
+    .progress-meta { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); letter-spacing: 1px; margin-bottom: 8px; }
+    .progress-meta span:first-child { color: var(--accent1); font-weight: 600; }
+    .progress-bar-bg { height: 4px; background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent1), var(--accent2)); border-radius: 99px; transition: width 0.4s ease; box-shadow: 0 0 10px rgba(0,240,255,0.5); }
+    .question-label { font-size: 0.72rem; letter-spacing: 3px; text-transform: uppercase; color: var(--accent2); margin-bottom: 12px; }
+    .question-text { font-size: 1.1rem; font-weight: 500; line-height: 1.6; margin-bottom: 28px; color: var(--text); }
+    .options { display: flex; flex-direction: column; gap: 12px; }
+    .option { display: flex; align-items: center; gap: 14px; padding: 14px 18px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; transition: all 0.2s; font-size: 0.92rem; }
+    .option:hover:not(.disabled) { border-color: var(--accent1); background: rgba(0,240,255,0.06); transform: translateX(4px); }
+    .option .opt-letter { min-width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.06); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-family: 'Orbitron', monospace; font-size: 0.75rem; font-weight: 700; color: var(--accent1); transition: all 0.2s; }
+    .option:hover:not(.disabled) .opt-letter { background: var(--accent1); color: #04060f; border-color: var(--accent1); }
+    .option.selected-correct { border-color: var(--correct); background: rgba(0,230,118,0.08); }
+    .option.selected-correct .opt-letter { background: var(--correct); border-color: var(--correct); color: #04060f; }
+    .option.selected-wrong { border-color: var(--wrong); background: rgba(255,77,109,0.08); }
+    .option.selected-wrong .opt-letter { background: var(--wrong); border-color: var(--wrong); color: #fff; }
+    .option.reveal-correct { border-color: var(--correct); background: rgba(0,230,118,0.05); }
+    .option.reveal-correct .opt-letter { background: var(--correct); border-color: var(--correct); color: #04060f; }
+    .option.disabled { cursor: default; pointer-events: none; }
+    #next-btn { margin-top: 24px; display: none; }
+    .score-circle-wrap { text-align: center; margin-bottom: 36px; }
+    .score-circle { width: 140px; height: 140px; border-radius: 50%; border: 3px solid transparent; background: linear-gradient(#04060f,#04060f) padding-box, linear-gradient(135deg,var(--accent1),var(--accent2)) border-box; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: var(--glow1),var(--glow2); margin-bottom: 16px; }
+    .score-num { font-family: 'Orbitron', monospace; font-size: 2.4rem; font-weight: 900; background: linear-gradient(135deg,var(--accent1),var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; line-height: 1; }
+    .score-label { font-size: 0.72rem; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; }
+    .result-message { font-family: 'Orbitron', monospace; font-size: 1rem; letter-spacing: 1px; color: var(--accent1); }
+    .review-title { font-family: 'Orbitron', monospace; font-size: 0.85rem; letter-spacing: 3px; text-transform: uppercase; color: var(--accent2); margin-bottom: 20px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .review-item { margin-bottom: 24px; padding: 20px; background: rgba(255,255,255,0.02); border: 1px solid var(--border); border-radius: 12px; }
+    .review-q-num { font-size: 0.7rem; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .review-q-text { font-size: 0.95rem; font-weight: 500; margin-bottom: 14px; line-height: 1.5; }
+    .review-answer { display: flex; align-items: flex-start; gap: 10px; font-size: 0.88rem; margin-bottom: 6px; line-height: 1.4; }
+    .tag { min-width: 70px; padding: 3px 8px; border-radius: 6px; font-size: 0.68rem; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; text-align: center; }
+    .tag-correct { background: rgba(0,230,118,0.15); color: var(--correct); }
+    .tag-wrong { background: rgba(255,77,109,0.15); color: var(--wrong); }
+    .tag-answer { background: rgba(0,240,255,0.10); color: var(--accent1); }
+    #error-toast { display: none; position: fixed; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(255,77,109,0.15); border: 1px solid var(--wrong); color: var(--wrong); padding: 14px 24px; border-radius: 10px; font-size: 0.88rem; z-index: 9999; text-align: center; max-width: 90vw; backdrop-filter: blur(12px); }
+    .hidden { display: none !important; }
+    .divider { height: 1px; background: var(--border); margin: 28px 0; }
+    @media (max-width: 520px) { .card { padding: 28px 20px; } .option { padding: 12px 14px; font-size: 0.86rem; } .question-text { font-size: 1rem; } }
+  </style>
+</head>
+<body>
+<div id="error-toast"></div>
+<div id="app">
+
+  <!-- CONFIG SCREEN -->
+  <div id="config-screen" class="card">
+    <div class="logo">⚡ QUIZAI</div>
+    <div class="subtitle">Smart AI Quiz System</div>
+    <div class="form-group">
+      <label>Subject Name</label>
+      <input type="text" id="subject" placeholder="e.g. Computer Science" />
+    </div>
+    <div class="form-group">
+      <label>Topic</label>
+      <input type="text" id="topic" placeholder="e.g. Data Structures" />
+    </div>
+    <div class="form-group">
+      <label>Number of Questions</label>
+      <input type="number" id="num-questions" placeholder="e.g. 5" min="1" max="20" value="5" />
+    </div>
+    <div class="form-group">
+      <label>Difficulty Level</label>
+      <select id="difficulty">
+        <option value="Easy">Easy</option>
+        <option value="Medium" selected>Medium</option>
+        <option value="Hard">Hard</option>
+      </select>
+    </div>
+    <div class="divider"></div>
+    <button class="btn btn-primary" onclick="startQuiz()">GENERATE QUIZ →</button>
+  </div>
+
+  <!-- LOADER SCREEN -->
+  <div id="loader-screen" class="card hidden">
+    <div class="spinner"></div>
+    <div class="loader-title">AI IS THINKING...</div>
+    <div class="loader-sub">Generating your personalized quiz via Groq</div>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div id="quiz-screen" class="card hidden">
+    <div class="progress-wrap">
+      <div class="progress-meta">
+        <span id="progress-text">Question 1 of 5</span>
+        <span id="score-live">Score: 0</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+      </div>
+    </div>
+    <div class="question-label">Question</div>
+    <div class="question-text" id="question-text">Loading...</div>
+    <div class="options" id="options-container"></div>
+    <button class="btn btn-primary" id="next-btn" onclick="nextQuestion()">NEXT QUESTION →</button>
+  </div>
+
+  <!-- RESULT SCREEN -->
+  <div id="result-screen" class="card hidden">
+    <div class="logo">RESULTS</div>
+    <div class="subtitle">Quiz Complete</div>
+    <div class="score-circle-wrap">
+      <div class="score-circle">
+        <div class="score-num" id="final-score-num">0/0</div>
+        <div class="score-label">Correct</div>
+      </div>
+      <div class="result-message" id="result-message"></div>
+    </div>
+    <div class="divider"></div>
+    <div class="review-title">📋 Answer Review</div>
+    <div id="review-container"></div>
+    <button class="btn btn-primary" onclick="restartQuiz()">TAKE ANOTHER QUIZ</button>
+    <button class="btn btn-ghost" onclick="goToConfig()">CHANGE SETTINGS</button>
+  </div>
+
+</div>
+
+<script>
+  // ===== STATE =====
+  let state = { questions: [], current: 0, score: 0, userAnswers: [], config: {} };
+
+  // ===== BACKEND URL — Railway deploy ke baad yahan apna URL daal dena =====
+  const BACKEND_URL = window.location.origin; // Same server serve karega
+
+  function showScreen(id) {
+    ['config-screen','loader-screen','quiz-screen','result-screen']
+      .forEach(s => document.getElementById(s).classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+  }
+
+  function showError(msg) {
+    const toast = document.getElementById('error-toast');
+    toast.textContent = '⚠️ ' + msg;
+    toast.style.display = 'block';
+    setTimeout(() => { toast.style.display = 'none'; }, 5000);
+  }
+
+  async function startQuiz() {
+    const subject = document.getElementById('subject').value.trim();
+    const topic   = document.getElementById('topic').value.trim();
+    const numQ    = parseInt(document.getElementById('num-questions').value);
+    const diff    = document.getElementById('difficulty').value;
+
+    if (!subject) return showError('Please enter a Subject Name.');
+    if (!topic)   return showError('Please enter a Topic.');
+    if (!numQ || numQ < 1 || numQ > 20) return showError('Enter a valid number of questions (1–20).');
+
+    state.config = { subject, topic, numQ, diff };
+    showScreen('loader-screen');
+
+    try {
+      // Call OUR backend — API key is safe on server
+      const res = await fetch(`${BACKEND_URL}/api/generate-quiz`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject, topic, numQ, difficulty: diff })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Server error.');
+      if (!Array.isArray(data.questions) || data.questions.length === 0)
+        throw new Error('Invalid response from server.');
+
+      state.questions   = data.questions;
+      state.current     = 0;
+      state.score       = 0;
+      state.userAnswers = new Array(data.questions.length).fill(null);
+
+      renderQuestion();
+      showScreen('quiz-screen');
+
+    } catch (err) {
+      showScreen('config-screen');
+      showError(err.message || 'Failed to connect to server.');
+    }
+  }
+
+  function renderQuestion() {
+    const q     = state.questions[state.current];
+    const idx   = state.current;
+    const total = state.questions.length;
+
+    document.getElementById('progress-text').textContent = `Question ${idx+1} of ${total}`;
+    document.getElementById('score-live').textContent    = `Score: ${state.score}`;
+    document.getElementById('progress-fill').style.width = (idx/total*100) + '%';
+    document.getElementById('question-text').textContent = q.question;
+
+    const container = document.getElementById('options-container');
+    container.innerHTML = '';
+    ['A','B','C','D'].forEach((letter, i) => {
+      const div = document.createElement('div');
+      div.className = 'option';
+      div.id = `opt-${letter}`;
+      div.innerHTML = `<div class="opt-letter">${letter}</div><span>${q.options[i].replace(/^[A-D]\)\s*/,'')}</span>`;
+      div.onclick = () => selectAnswer(letter, q.answer);
+      container.appendChild(div);
+    });
+
+    document.getElementById('next-btn').style.display = 'none';
+  }
+
+  function selectAnswer(chosen, correct) {
+    document.querySelectorAll('.option').forEach(el => el.classList.add('disabled'));
+    state.userAnswers[state.current] = chosen;
+
+    if (chosen === correct) {
+      document.getElementById(`opt-${chosen}`).classList.add('selected-correct');
+      state.score++;
+    } else {
+      document.getElementById(`opt-${chosen}`).classList.add('selected-wrong');
+      document.getElementById(`opt-${correct}`).classList.add('reveal-correct');
+    }
+
+    document.getElementById('score-live').textContent = `Score: ${state.score}`;
+    const nextBtn = document.getElementById('next-btn');
+    nextBtn.textContent = state.current === state.questions.length-1 ? 'SEE RESULTS →' : 'NEXT QUESTION →';
+    nextBtn.style.display = 'block';
+  }
+
+  function nextQuestion() {
+    if (state.current < state.questions.length-1) { state.current++; renderQuestion(); }
+    else showResults();
+  }
+
+  function showResults() {
+    const total = state.questions.length;
+    document.getElementById('final-score-num').textContent = `${state.score}/${total}`;
+    const pct = (state.score/total)*100;
+    document.getElementById('result-message').textContent =
+      pct===100 ? '🏆 PERFECT SCORE!' : pct>=70 ? '🎯 GREAT JOB!' : pct>=50 ? '👍 NOT BAD!' : '💡 KEEP LEARNING!';
+
+    const container = document.getElementById('review-container');
+    container.innerHTML = '';
+    state.questions.forEach((q, i) => {
+      const userAns   = state.userAnswers[i];
+      const correct   = q.answer;
+      const isCorrect = userAns === correct;
+      const findOpt   = (ltr) => { const o = q.options.find(x => x.toUpperCase().startsWith(ltr+')')); return o ? o.replace(/^[A-D]\)\s*/,'') : '—'; };
+      const item = document.createElement('div');
+      item.className = 'review-item';
+      item.innerHTML = `
+        <div class="review-q-num">Question ${i+1}</div>
+        <div class="review-q-text">${q.question}</div>
+        <div class="review-answer">
+          <span class="tag ${isCorrect?'tag-correct':'tag-wrong'}">${isCorrect?'✓ YOURS':'✗ YOURS'}</span>
+          <span style="color:${isCorrect?'var(--correct)':'var(--wrong)'}">${userAns}) ${findOpt(userAns)}</span>
+        </div>
+        ${!isCorrect?`<div class="review-answer"><span class="tag tag-answer">✓ ANSWER</span><span style="color:var(--correct)">${correct}) ${findOpt(correct)}</span></div>`:''}
+      `;
+      container.appendChild(item);
+    });
+    showScreen('result-screen');
+  }
+
+  function restartQuiz() {
+    const c = state.config;
+    document.getElementById('subject').value       = c.subject;
+    document.getElementById('topic').value         = c.topic;
+    document.getElementById('num-questions').value = c.numQ;
+    document.getElementById('difficulty').value    = c.diff;
+    startQuiz();
+  }
+
+  function goToConfig() { showScreen('config-screen'); }
+</script>
+</body>
+</html>
